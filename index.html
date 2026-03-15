@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>CDSL CAS Portfolio Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#0d1117;--bg2:#161b27;--bg3:#1e2537;--bg4:#252e42;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#dde4f0;--text2:#7d8fa8;--text3:#3d4f66;
+  --accent:#5b6af0;--accent2:#818cf8;
+  --green:#0fb573;--green-bg:rgba(15,181,115,.12);
+  --red:#f05b5b;--red-bg:rgba(240,91,91,.1);
+  --gold:#f0a832;--gold-bg:rgba(240,168,50,.1);
+  --blue-bg:rgba(91,106,240,.1);
+  --r:12px;--r2:8px;--r3:6px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+a{color:var(--accent2);text-decoration:none}
+
+/* ─── PAGE SWITCHING ─── */
+.pg{display:none}.pg.on{display:block}
+
+/* ─── LANDING ─── */
+#pg-land{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;
+  background:radial-gradient(ellipse at 50% -10%,rgba(91,106,240,.18) 0%,transparent 65%)}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.brand-icon{width:46px;height:46px;background:linear-gradient(135deg,#5b6af0,#818cf8);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
+.brand-name{font-size:26px;font-weight:700;letter-spacing:-.5px}
+.tagline{color:var(--text2);font-size:13px;margin-bottom:44px;letter-spacing:.3px}
+.land-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:32px;width:100%;max-width:460px}
+.land-card h2{font-size:17px;font-weight:600;margin-bottom:6px}
+.land-card>p{color:var(--text2);font-size:13px;margin-bottom:22px;line-height:1.65}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11px;font-weight:600;color:var(--text2);margin-bottom:5px;text-transform:uppercase;letter-spacing:.08em}
+.field input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:9px 12px;font-size:14px;color:var(--text);outline:none;transition:border-color .2s;font-family:inherit}
+.field input:focus{border-color:var(--accent)}
+.field input::placeholder{color:var(--text3)}
+.dz{border:1.5px dashed var(--border2);border-radius:var(--r);padding:28px 20px;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg3)}
+.dz:hover,.dz.drag{border-color:var(--accent);background:var(--blue-bg)}
+.dz-ico{font-size:30px;margin-bottom:8px}
+.dz-lbl{font-size:14px;font-weight:500;margin-bottom:3px}
+.dz-sub{font-size:12px;color:var(--text2)}
+.dz.done .dz-lbl{color:var(--green)}
+.cta{width:100%;background:var(--accent);color:#fff;border:none;border-radius:var(--r2);padding:11px;font-size:15px;font-weight:600;cursor:pointer;margin-top:18px;transition:opacity .2s,transform .1s;font-family:inherit;letter-spacing:.2px}
+.cta:hover{opacity:.9}.cta:active{transform:scale(.99)}.cta:disabled{opacity:.35;cursor:not-allowed}
+.hint{background:rgba(91,106,240,.07);border:1px solid rgba(91,106,240,.18);border-radius:var(--r2);padding:11px 13px;margin-top:18px;font-size:12px;color:var(--text2);line-height:1.85}
+.hint strong{color:var(--accent2)}
+.err{background:rgba(240,91,91,.1);border:1px solid rgba(240,91,91,.25);border-radius:var(--r2);padding:10px 13px;font-size:13px;color:#f09090;margin-bottom:14px;display:none;line-height:1.5}
+.err.on{display:block}
+
+/* ─── LOADING ─── */
+#pg-load{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px}
+.spin{width:44px;height:44px;border:3px solid var(--border2);border-top-color:var(--accent);border-radius:50%;animation:rot .75s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.ld-title{font-size:16px;font-weight:600}
+.ld-sub{font-size:13px;color:var(--text2);text-align:center;max-width:300px;line-height:1.5}
+.pbar{width:260px;height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.pfill{height:100%;background:var(--accent);border-radius:2px;transition:width .4s ease}
+
+/* ─── TOPBAR ─── */
+.topbar{background:var(--bg2);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:100}
+.topbar-in{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;justify-content:space-between;height:54px}
+.tb-left{display:flex;align-items:center;gap:10px}
+.tb-ico{width:28px;height:28px;background:var(--accent);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px}
+.tb-name{font-size:15px;font-weight:600}
+.tb-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.inv-chip{background:var(--bg3);border:1px solid var(--border);border-radius:20px;padding:4px 11px;font-size:12px;color:var(--text2);max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.period-chip{background:var(--blue-bg);border:1px solid rgba(91,106,240,.2);border-radius:20px;padding:4px 10px;font-size:11px;color:var(--accent2)}
+.rbtn{background:none;border:1px solid var(--border);color:var(--text2);padding:5px 11px;border-radius:var(--r3);font-size:12px;cursor:pointer;font-family:inherit;transition:all .2s}
+.rbtn:hover{border-color:var(--border2);color:var(--text)}
+
+/* ─── DASHBOARD ─── */
+.dash{max-width:1120px;margin:0 auto;padding:22px 20px}
+
+/* METRICS */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:22px}
+.metric{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;position:relative;overflow:hidden}
+.metric::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent);opacity:.5}
+.metric.g::before{background:var(--green)}.metric.r::before{background:var(--red)}.metric.go::before{background:var(--gold)}
+.m-lbl{font-size:10px;color:var(--text2);text-transform:uppercase;letter-spacing:.08em;margin-bottom:7px;font-weight:600}
+.m-val{font-size:20px;font-weight:700;line-height:1.1;margin-bottom:3px;word-break:break-all}
+.m-sub{font-size:11px;color:var(--text2)}
+.metric.g .m-val{color:var(--green)}.metric.r .m-val{color:var(--red)}.metric.go .m-val{color:var(--gold)}
+
+/* CHARTS */
+.charts{display:grid;grid-template-columns:1.8fr 1fr;gap:14px;margin-bottom:22px}
+@media(max-width:680px){.charts{grid-template-columns:1fr}}
+.cc{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:18px}
+.cc h3{font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.09em;margin-bottom:14px}
+.cw{position:relative;height:210px}
+
+/* TABS */
+.tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:18px;gap:0;overflow-x:auto}
+.tb{background:none;border:none;color:var(--text2);padding:9px 15px;font-size:13px;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .18s;font-family:inherit}
+.tb:hover{color:var(--text)}.tb.on{color:var(--accent2);border-bottom-color:var(--accent2)}
+.tp{display:none}.tp.on{display:block}
+
+/* SEARCH BAR */
+.tbl-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:12px;flex-wrap:wrap}
+.tbl-hdr h4{font-size:13px;font-weight:600}
+.tbl-hdr .cnt{font-size:11px;color:var(--text2);background:var(--bg3);padding:2px 8px;border-radius:10px}
+.srch{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r3);padding:6px 10px;font-size:12px;color:var(--text);outline:none;width:180px;font-family:inherit}
+.srch:focus{border-color:var(--accent)}
+.srch::placeholder{color:var(--text3)}
+
+/* TABLE */
+.tw{overflow-x:auto;border-radius:var(--r);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{background:var(--bg3);padding:9px 13px;text-align:left;font-size:10px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.07em;white-space:nowrap;cursor:pointer;user-select:none}
+th:hover{color:var(--text)}
+th.sorted{color:var(--accent2)}
+td{padding:10px 13px;border-top:1px solid var(--border);vertical-align:middle}
+tr:hover td{background:rgba(255,255,255,.018)}
+.tdn{font-weight:500}
+.tdn small{display:block;font-size:10.5px;color:var(--text2);font-weight:400;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:280px}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.badge{display:inline-block;padding:2px 7px;border-radius:10px;font-size:10.5px;font-weight:600}
+.b0{background:rgba(91,106,240,.15);color:var(--accent2)}
+.b1{background:rgba(15,181,115,.15);color:#34d399}
+.b2{background:rgba(240,91,91,.13);color:#f87171}
+.b3{background:rgba(240,168,50,.15);color:#fbbf24}
+.b4{background:rgba(91,184,240,.15);color:#67c7f5}
+.dim{opacity:.45}
+.bar-wrap{display:flex;align-items:center;gap:6px}
+.bar-bg{flex:1;height:4px;background:var(--bg4);border-radius:2px;min-width:40px}
+.bar-fill{height:4px;border-radius:2px;background:var(--accent);transition:width .3s}
+.bar-fill.pos{background:var(--green)}.bar-fill.neg{background:var(--red)}
+
+/* AMC GRID */
+.amc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.amc-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:14px}
+.amc-hdr{font-size:12px;font-weight:700;color:var(--accent2);margin-bottom:9px;padding-bottom:7px;border-bottom:1px solid var(--border)}
+.amc-row{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;padding:3.5px 0;border-bottom:1px solid var(--border)}
+.amc-row:last-of-type{border-bottom:none}
+.amc-fn{color:var(--text2);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:8px}
+.amc-vl{font-weight:600;white-space:nowrap}
+.amc-footer{display:flex;justify-content:space-between;margin-top:8px;padding-top:7px;border-top:1px solid var(--border2);font-size:11.5px;font-weight:700}
+.amc-gain{font-size:11px;text-align:right;margin-top:3px}
+
+/* EMPTY STATE */
+.empty{text-align:center;padding:48px 20px;color:var(--text2)}
+.empty-ico{font-size:32px;margin-bottom:10px}
+.empty p{font-size:13px}
+
+/* SCROLL */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+@media(max-width:600px){
+  .metrics{grid-template-columns:repeat(2,1fr)}
+  .tb-name{display:none}
+  .inv-chip,.period-chip{display:none}
+}
+
+.parse-log{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r2);padding:10px 13px;margin-bottom:14px;font-size:11px;color:var(--text2);line-height:1.7;display:none}
+.parse-log.on{display:block}
+.log-item{display:flex;align-items:center;gap:6px}
+.log-ok{color:var(--green)}.log-warn{color:var(--gold)}.log-err{color:var(--red)}
+</style>
+</head>
+<body>
+
+<!-- ════ LANDING ════════════════════════════════ -->
+<div id="pg-land" class="pg on">
+  <div class="brand">
+    <div class="brand-icon">📊</div>
+    <div class="brand-name">CAS Analyzer</div>
+  </div>
+  <p class="tagline">CDSL · NSDL · CAMS · KFintech — No AI key required</p>
+
+  <div class="land-card">
+    <h2>Analyze your CAS statement</h2>
+    <p>Upload your monthly Consolidated Account Statement PDF for a full portfolio dashboard — mutual funds, equity, transactions, gains & trends.</p>
+
+    <div id="errBox" class="err"></div>
+
+    <div class="field">
+      <label>PDF Password — your PAN in CAPS</label>
+      <input type="text" id="panIn" placeholder="e.g. ABCDE1234F (leave blank if unlocked)" maxlength="12" autocomplete="off" style="letter-spacing:.1em;text-transform:uppercase"/>
+    </div>
+
+    <div class="field">
+      <label>CAS PDF File</label>
+      <div class="dz" id="dz" onclick="document.getElementById('fi').click()">
+        <input type="file" id="fi" accept=".pdf,application/pdf" style="display:none"/>
+        <div class="dz-ico">📄</div>
+        <div class="dz-lbl" id="dzL">Drop your CAS PDF here</div>
+        <div class="dz-sub" id="dzS">or click to browse · PDF only</div>
+      </div>
+    </div>
+
+    <button class="cta" id="runBtn" onclick="startProcess()">Analyze Statement →</button>
+
+    <div class="hint">
+      <strong>Download your CAS PDF:</strong><br>
+      1. Visit <a href="https://www.cdslindia.com" target="_blank">cdslindia.com</a> → Login → CAS → Download Monthly CAS<br>
+      2. Password = your 10-digit PAN in CAPITALS<br>
+      3. Works with CDSL, NSDL, CAMS &amp; KFintech statements
+    </div>
+  </div>
+</div>
+
+<!-- ════ LOADING ════════════════════════════════ -->
+<div id="pg-load" class="pg">
+  <div class="spin"></div>
+  <div class="ld-title" id="ldT">Reading your statement</div>
+  <div class="ld-sub" id="ldS">Extracting text from PDF…</div>
+  <div class="pbar"><div class="pfill" id="pfill" style="width:0"></div></div>
+</div>
+
+<!-- ════ DASHBOARD ══════════════════════════════ -->
+<div id="pg-dash" class="pg">
+  <div class="topbar">
+    <div class="topbar-in">
+      <div class="tb-left">
+        <div class="tb-ico">📊</div>
+        <span class="tb-name">CAS Portfolio Analyzer</span>
+      </div>
+      <div class="tb-right">
+        <span class="inv-chip" id="invChip">—</span>
+        <span class="period-chip" id="perChip">—</span>
+        <button class="rbtn" onclick="goBack()">← New</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="dash">
+    <div id="parseLog" class="parse-log"></div>
+    <div class="metrics" id="metricsEl"></div>
+
+    <div class="charts">
+      <div class="cc">
+        <h3>Portfolio trend</h3>
+        <div class="cw"><canvas id="trendC"></canvas></div>
+      </div>
+      <div class="cc">
+        <h3>Asset allocation</h3>
+        <div class="cw"><canvas id="allocC"></canvas></div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tb on" data-t="mf">Mutual Funds <span id="mfCnt"></span></button>
+      <button class="tb" data-t="eq">Equity Holdings <span id="eqCnt"></span></button>
+      <button class="tb" data-t="tx">Transactions <span id="txCnt"></span></button>
+      <button class="tb" data-t="amc">By AMC</button>
+      <button class="tb" data-t="hist">Portfolio History</button>
+    </div>
+
+    <!-- MF TAB -->
+    <div class="tp on" id="tp-mf">
+      <div class="tbl-hdr">
+        <div style="display:flex;align-items:center;gap:10px">
+          <h4>Mutual Fund Holdings</h4>
+          <span class="cnt" id="mfCntH">0 funds</span>
+        </div>
+        <input class="srch" id="mfSrch" placeholder="Search fund…" oninput="filterTable('mfT',this.value,[0])"/>
+      </div>
+      <div class="tw"><table id="mfT">
+        <thead><tr>
+          <th onclick="sortTable('mfT',0)">Fund</th>
+          <th class="num" onclick="sortTable('mfT',1)">Units</th>
+          <th class="num" onclick="sortTable('mfT',2)">NAV ₹</th>
+          <th class="num" onclick="sortTable('mfT',3)">Cost ₹</th>
+          <th class="num" onclick="sortTable('mfT',4)">Value ₹</th>
+          <th class="num" onclick="sortTable('mfT',5)">Gain ₹</th>
+          <th class="num" onclick="sortTable('mfT',6)">Return %</th>
+        </tr></thead>
+        <tbody id="mfBody"></tbody>
+      </table></div>
+    </div>
+
+    <!-- EQ TAB -->
+    <div class="tp" id="tp-eq">
+      <div class="tbl-hdr">
+        <div style="display:flex;align-items:center;gap:10px">
+          <h4>Demat Holdings</h4>
+          <span class="cnt" id="eqCntH">0 securities</span>
+        </div>
+        <input class="srch" id="eqSrch" placeholder="Search security…" oninput="filterTable('eqT',this.value,[0])"/>
+      </div>
+      <div class="tw"><table id="eqT">
+        <thead><tr>
+          <th onclick="sortTable('eqT',0)">Security</th>
+          <th onclick="sortTable('eqT',1)">ISIN</th>
+          <th class="num" onclick="sortTable('eqT',2)">Qty</th>
+          <th class="num" onclick="sortTable('eqT',3)">Price ₹</th>
+          <th class="num" onclick="sortTable('eqT',4)">Value ₹</th>
+          <th>Allocation</th>
+        </tr></thead>
+        <tbody id="eqBody"></tbody>
+      </table></div>
+    </div>
+
+    <!-- TX TAB -->
+    <div class="tp" id="tp-tx">
+      <div class="tbl-hdr">
+        <div style="display:flex;align-items:center;gap:10px">
+          <h4>Transactions</h4>
+          <span class="cnt" id="txCntH">0 transactions</span>
+        </div>
+        <input class="srch" id="txSrch" placeholder="Search…" oninput="filterTable('txT',this.value,[2])"/>
+      </div>
+      <div class="tw"><table id="txT">
+        <thead><tr>
+          <th onclick="sortTable('txT',0)">Date</th>
+          <th onclick="sortTable('txT',1)">Type</th>
+          <th onclick="sortTable('txT',2)">Fund</th>
+          <th class="num" onclick="sortTable('txT',3)">Units</th>
+          <th class="num" onclick="sortTable('txT',4)">NAV ₹</th>
+          <th class="num" onclick="sortTable('txT',5)">Amount ₹</th>
+        </tr></thead>
+        <tbody id="txBody"></tbody>
+      </table></div>
+    </div>
+
+    <!-- AMC TAB -->
+    <div class="tp" id="tp-amc">
+      <div class="amc-grid" id="amcGrid"></div>
+    </div>
+
+    <!-- HISTORY TAB -->
+    <div class="tp" id="tp-hist">
+      <div class="tw"><table id="histT">
+        <thead><tr>
+          <th>Month</th>
+          <th class="num">Portfolio Value ₹</th>
+          <th class="num">Change ₹</th>
+          <th class="num">Change %</th>
+          <th>Trend</th>
+        </tr></thead>
+        <tbody id="histBody"></tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── PDFJS ───────────────────────────────────────
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ─── STATE ───────────────────────────────────────
+let selFile=null,tChart=null,aChart=null;
+const logs=[];
+
+// ─── FILE HANDLING ───────────────────────────────
+const dz=document.getElementById('dz');
+document.getElementById('fi').onchange=e=>pickFile(e.target.files[0]);
+dz.ondragover=e=>{e.preventDefault();dz.classList.add('drag')};
+dz.ondragleave=()=>dz.classList.remove('drag');
+dz.ondrop=e=>{e.preventDefault();dz.classList.remove('drag');const f=e.dataTransfer.files[0];if(f&&(f.name.endsWith('.pdf')||f.type.includes('pdf')))pickFile(f);else showErr('Please drop a PDF file.')};
+document.getElementById('panIn').oninput=e=>e.target.value=e.target.value.toUpperCase();
+function pickFile(f){selFile=f;dz.classList.add('done');document.getElementById('dzL').textContent=f.name;document.getElementById('dzS').textContent=(f.size/1024).toFixed(0)+' KB · click to change';hideErr()}
+function showErr(m){const b=document.getElementById('errBox');b.textContent=m;b.classList.add('on')}
+function hideErr(){document.getElementById('errBox').classList.remove('on')}
+function showPg(id){document.querySelectorAll('.pg').forEach(p=>p.classList.remove('on'));document.getElementById(id).classList.add('on')}
+function setProgress(p,t,s){document.getElementById('pfill').style.width=p+'%';if(t)document.getElementById('ldT').textContent=t;if(s)document.getElementById('ldS').textContent=s}
+function log(type,msg){logs.push({type,msg})}
+function goBack(){selFile=null;[tChart,aChart].forEach(c=>{if(c)c.destroy()});tChart=aChart=null;logs.length=0;document.getElementById('runBtn').disabled=false;showPg('pg-land')}
+
+// ─── MAIN FLOW ────────────────────────────────────
+async function startProcess(){
+  hideErr();
+  if(!selFile){showErr('Please select a CAS PDF file first.');return}
+  const pan=document.getElementById('panIn').value.trim().toUpperCase();
+  document.getElementById('runBtn').disabled=true;
+  showPg('pg-load');setProgress(5,'Reading PDF…','Initialising PDF reader');
+  try{
+    const buf=await selFile.arrayBuffer();
+    setProgress(15,'Extracting text…','Processing pages with structure detection');
+    let rawText;
+    try{rawText=await extractStructuredText(buf,pan);}
+    catch(e){
+      if(e.name==='PasswordException'||String(e).toLowerCase().includes('password'))
+        throw new Error('PDF is password-protected. Enter your PAN in CAPS (e.g. ABCDE1234F) in the password field.');
+      throw e;
+    }
+    if(!rawText||rawText.length<200)throw new Error('Could not extract text. Please ensure this is a valid CDSL CAS PDF.');
+    setProgress(50,'Parsing portfolio data…','Reading fund holdings, transactions & history');
+    const data=parseCAS(rawText);
+    setProgress(85,'Building dashboard…','Rendering charts and tables');
+    renderDashboard(data);
+    setProgress(100,'Done!','');
+    setTimeout(()=>showPg('pg-dash'),350);
+  }catch(e){
+    document.getElementById('runBtn').disabled=false;
+    showPg('pg-land');showErr(e.message||'An error occurred. Please try again.');
+  }
+}
+
+// ─── PDF TEXT EXTRACTION WITH ROW RECONSTRUCTION ──
+async function extractStructuredText(buf,pwd){
+  const pdf=await pdfjsLib.getDocument({data:buf,password:pwd||''}).promise;
+  const allLines=[];
+  for(let i=1;i<=pdf.numPages;i++){
+    const page=await pdf.getPage(i);
+    const content=await page.getTextContent();
+    const items=content.items.filter(x=>x.str&&x.str.trim());
+    if(!items.length)continue;
+    // Group by Y coordinate to reconstruct table rows
+    const yMap=new Map();
+    for(const item of items){
+      const y=Math.round(item.transform[5]/2)*2; // snap to 2px grid
+      if(!yMap.has(y))yMap.set(y,[]);
+      yMap.get(y).push({txt:item.str.replace(/\s+/g,' ').trim(),x:item.transform[4]});
+    }
+    const sortedYs=[...yMap.keys()].sort((a,b)=>b-a);
+    for(const y of sortedYs){
+      const row=yMap.get(y).sort((a,b)=>a.x-b.x).map(i=>i.txt).join(' ').trim();
+      if(row)allLines.push(row);
+    }
+    allLines.push('__PAGEBREAK__');
+  }
+  return allLines.join('\n');
+}
+
+// ─── NUMBER PARSING ───────────────────────────────
+function n(s){
+  if(s==null||s===''||s==='--'||s==='—'||s==='-')return 0;
+  return parseFloat(String(s).replace(/,/g,''))||0;
+}
+function fmt(v,compact=true){
+  if(v==null||isNaN(+v))return'—';
+  const x=+v;
+  if(compact){
+    if(Math.abs(x)>=1e7)return'₹'+(x/1e7).toFixed(2)+' Cr';
+    if(Math.abs(x)>=1e5)return'₹'+(x/1e5).toFixed(2)+' L';
+    if(Math.abs(x)>=1e3)return'₹'+(x/1e3).toFixed(1)+'K';
+    return'₹'+x.toFixed(0);
+  }
+  return'₹'+x.toLocaleString('en-IN',{maximumFractionDigits:2});
+}
+function fmtF(v){return fmt(v,false)}
+function fmtU(v){if(v==null||isNaN(+v))return'—';const x=+v;return x===0?'0':x.toLocaleString('en-IN',{maximumFractionDigits:4})}
+function fmtP(v){if(v==null||isNaN(+v))return'—';const x=+v;return(x>=0?'+':'')+x.toFixed(2)+'%'}
+function gc(v){return +v>=0?'pos':'neg'}
+
+// ─── CAS PARSER ───────────────────────────────────
+function parseCAS(text){
+  const R={
+    investorInfo:{name:'',pan:'',statementPeriod:'',casId:''},
+    portfolioSummary:{totalValue:0,mfFolioValue:0,mfDematValue:0,equityValue:0,mfTotalCost:0,totalGain:0,totalGainPercent:0},
+    portfolioHistory:[],
+    mutualFunds:[],
+    dematHoldings:[]
+  };
+  const lines=text.split('\n');
+
+  // ── Investor name + PAN ─────────────────────────
+  for(const ln of lines){
+    const m=ln.match(/([A-Z][A-Z\s]{4,})\s*\(?\s*PAN\s*:\s*([A-Z0-9]{10})\s*\)?/);
+    if(m&&!R.investorInfo.pan){R.investorInfo.name=m[1].replace(/\s+/g,' ').trim();R.investorInfo.pan=m[2];break}
+  }
+
+  // ── Statement period ────────────────────────────
+  let pm=text.match(/PERIOD FROM\s+(\d{2}[-\/]\d{2}[-\/]\d{4})\s+TO\s+(\d{2}[-\/]\d{2}[-\/]\d{4})/i)
+    ||text.match(/period from\s+(\d{2}-[A-Za-z]+-\d{4})\s+to\s+(\d{2}-[A-Za-z]+-\d{4})/i);
+  if(pm)R.investorInfo.statementPeriod=pm[1]+' to '+pm[2];
+
+  // ── CAS ID ──────────────────────────────────────
+  const cid=text.match(/CAS\s+ID[:\s]+([A-Z0-9]+)/i);
+  if(cid)R.investorInfo.casId=cid[1];
+
+  // ── Portfolio total ─────────────────────────────
+  const totM=text.match(/Total Portfolio Value\s+([\d,]+\.\d+)/i)
+    ||text.match(/Grand Total\s+([\d,]+\.\d+)\s+([\d,]+\.\d+)/);
+  if(totM)R.portfolioSummary.totalValue=n(totM[1]);
+
+  // ── Asset allocation ────────────────────────────
+  for(const ln of lines){
+    let m;
+    if(/^Mutual Fund Folios\s/.test(ln)){m=ln.match(/([\d,]+\.\d+)\s+([\d.]+)/);if(m)R.portfolioSummary.mfFolioValue=n(m[1]);}
+    if(/^Mutual Funds Held in Demat/.test(ln)){m=ln.match(/([\d,]+\.\d+)\s+([\d.]+)/);if(m)R.portfolioSummary.mfDematValue=n(m[1]);}
+    if(/^Equity\s+([\d,]+)/.test(ln)){m=ln.match(/([\d,]+\.\d+)/);if(m)R.portfolioSummary.equityValue=n(m[1]);}
+  }
+
+  // ── Portfolio history (12-month table) ──────────
+  {
+    const seen=new Set();
+    // Look for lines like "Mar 2025 6,80,892.14 [27,369.44 4.02]"
+    const hp=/((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{4})\s+([\d,]+\.\d+)(?:\s+([-\d,]+\.\d+)\s+([-\d.]+))?/g;
+    let hm;
+    while((hm=hp.exec(text))!==null){
+      const month=hm[1];
+      if(!seen.has(month)){
+        seen.add(month);
+        R.portfolioHistory.push({month,value:n(hm[2]),changeAmt:hm[3]?n(hm[3]):null,changePct:hm[4]?parseFloat(hm[4]):null});
+      }
+    }
+  }
+
+  // ── ISIN → AMC map from folio listing section ───
+  const isinAMC={};
+  {
+    const am=/(AMC Name)\s*:\s*([^\n]+)/gi;
+    let am2;
+    let lastAMC='';
+    while((am2=am.exec(text))!==null){
+      lastAMC=am2[2].trim();
+      // Find all ISINs in next ~400 chars
+      const chunk=text.substring(am2.index,am2.index+400);
+      const ip=/(IN[A-Z][0-9A-Z]{9}[0-9])/g;
+      let im;
+      while((im=ip.exec(chunk))!==null){
+        if(!isinAMC[im[1]])isinAMC[im[1]]=lastAMC;
+      }
+    }
+  }
+  log('ok',`Built ISIN→AMC map: ${Object.keys(isinAMC).length} entries`);
+
+  // ── MF Holdings table ───────────────────────────
+  {
+    const sec=findSection(text,'MUTUAL FUND UNITS HELD AS ON','Grand Total');
+    if(sec){
+      // Grand total
+      const gt=sec.match(/Grand Total\s+([\d,]+\.\d+)\s+([\d,]+\.\d+)/);
+      if(gt){R.portfolioSummary.mfTotalCost=n(gt[1]);if(!R.portfolioSummary.mfFolioValue||R.portfolioSummary.mfFolioValue<n(gt[2]))R.portfolioSummary.mfFolioValue=n(gt[2]);}
+
+      const secLines=sec.split('\n');
+      let parsed=0;
+      for(const ln of secLines){
+        // Each row: {schemeName} {ISIN} {folio} {units} {nav} {cost} {value} {gain} {gainPct}
+        const m=ln.match(/^(.{10,220}?)\s+(IN[A-Z][0-9A-Z]{9}[0-9])\s+([A-Z0-9\/\-]+)\s+([\d.]+)\s+([\d,]+\.\d+)\s+([\d,]+\.\d+)\s+([\d,]+\.\d+)\s+([-\d,]+\.\d+)\s+([-\d.]+)\s*$/);
+        if(m){
+          const isin=m[2];
+          const rawName=m[1].trim();
+          const schemeName=rawName.replace(/^[A-Z0-9]+\s*-\s*/,'').replace(/\s+/g,' ').trim();
+          R.mutualFunds.push({
+            amcName:isinAMC[isin]||inferAMC(schemeName),
+            schemeName,isin,folioNo:m[3],
+            closingUnits:n(m[4]),nav:n(m[5]),costValue:n(m[6]),
+            currentValue:n(m[7]),gain:n(m[8]),gainPercent:parseFloat(m[9]),
+            transactions:[]
+          });
+          parsed++;
+        }
+      }
+      log('ok',`Parsed ${parsed} mutual fund holdings`);
+      if(parsed===0)log('warn','Could not parse MF holdings — PDF structure may differ');
+    }else{
+      log('warn','MF holdings section not found');
+    }
+  }
+
+  // ── Demat Holdings ──────────────────────────────
+  {
+    const sec=findSection(text,'HOLDING STATEMENT AS ON','--- PAGE BREAK ---');
+    if(!sec){log('warn','Demat holdings section not found');}
+    else{
+      let parsed=0;
+      const secLines=sec.split('\n');
+      for(const ln of secLines){
+        // Row: ISIN Name currentBal frozen pledge pledgeSetup freeBal price value
+        const m=ln.match(/^(IN[A-Z][0-9A-Z]{9}[0-9])\s+(.{5,120}?)\s+([\d.]+|--)\s+(?:[\d.]+|--)\s+(?:[\d.]+|--)\s+(?:[\d.]+|--)\s+([\d.]+|--)\s+([\d.]+)\s+([\d,]+\.\d+)\s*$/);
+        if(m){
+          const val=n(m[6]);
+          R.dematHoldings.push({
+            isin:m[1],securityName:m[2].replace(/\s+/g,' ').trim(),
+            currentBal:n(m[3]==='--'?'0':m[3]),
+            freeBal:n(m[4]==='--'?'0':m[4]),
+            marketPrice:n(m[5]),value:val
+          });
+          if(val>0)parsed++;
+        }
+      }
+      log('ok',`Parsed ${parsed} demat holdings with value`);
+    }
+  }
+
+  // ── MF Transactions ─────────────────────────────
+  {
+    const txStart=text.indexOf('MUTUAL FUND UNITS HELD WITH MF');
+    const txEnd=text.indexOf('MUTUAL FUND UNITS HELD AS ON');
+    if(txStart>-1&&txEnd>txStart){
+      const sec=text.substring(txStart,txEnd);
+      const isinMap={};
+      for(const mf of R.mutualFunds)isinMap[mf.isin]=mf;
+
+      let currentISIN=null;
+      for(const ln of sec.split('\n')){
+        const im=ln.match(/ISIN\s*:\s*(IN[A-Z][0-9A-Z]{9}[0-9])/);
+        if(im){currentISIN=im[1];continue;}
+        if(!currentISIN)continue;
+        // Transaction line: DD-MM-YYYY desc ... amount NAV price units ...
+        const tm=ln.match(/^(\d{2}-\d{2}-\d{4})\s+(.+?)\s+([-\d,]+\.\d+)\s+([\d.]+)\s+([\d.]+)\s+([-\d.]+)/);
+        if(tm&&isinMap[currentISIN]){
+          isinMap[currentISIN].transactions.push({
+            date:tm[1],type:txType(tm[2]),description:tm[2].trim(),
+            amount:n(tm[3]),nav:n(tm[4]),units:n(tm[6])
+          });
+        }
+      }
+      const txCount=R.mutualFunds.reduce((s,f)=>s+f.transactions.length,0);
+      log('ok',`Parsed ${txCount} MF transactions`);
+    }
+  }
+
+  // ── Calculate totals ────────────────────────────
+  if(!R.portfolioSummary.totalValue){
+    R.portfolioSummary.totalValue=R.portfolioSummary.mfFolioValue+R.portfolioSummary.mfDematValue+R.portfolioSummary.equityValue;
+  }
+  R.portfolioSummary.totalGain=R.portfolioSummary.mfFolioValue-R.portfolioSummary.mfTotalCost;
+  R.portfolioSummary.totalGainPercent=R.portfolioSummary.mfTotalCost>0?(R.portfolioSummary.totalGain/R.portfolioSummary.mfTotalCost)*100:0;
+
+  log('ok',`Total portfolio: ₹${R.portfolioSummary.totalValue.toLocaleString('en-IN',{maximumFractionDigits:0})}`);
+  log('ok',`MF folios: ${R.mutualFunds.length}, Demat: ${R.dematHoldings.length}, History: ${R.portfolioHistory.length} months`);
+  return R;
+}
+
+function findSection(text,startStr,endStr){
+  const s=text.indexOf(startStr);
+  if(s===-1)return null;
+  const e=text.indexOf(endStr,s);
+  return e>s?text.substring(s,e+200):text.substring(s,s+80000);
+}
+
+function txType(desc){
+  const d=(desc||'').toLowerCase();
+  if(d.includes('systematic')&&d.includes('investment'))return'SIP';
+  if(d.includes('sip'))return'SIP';
+  if(d.includes('redemption'))return'Redemption';
+  if(d.includes('switch out'))return'Switch Out';
+  if(d.includes('switch in'))return'Switch In';
+  if(d.includes('purchase'))return'Purchase';
+  if(d.includes('idcw')||d.includes('dividend'))return'Dividend';
+  if(d.includes('bonus'))return'Bonus';
+  return'Transaction';
+}
+
+function inferAMC(name){
+  const map=[
+    ['Aditya Birla','Aditya Birla Sun Life MF'],['ABSL','Aditya Birla Sun Life MF'],
+    ['Angel One','Angel One AMC'],['Axis','Axis Mutual Fund'],
+    ['DSP','DSP Investment Managers'],['Edelweiss','Edelweiss Mutual Fund'],
+    ['Franklin','Franklin Templeton MF'],['Groww','Groww Mutual Fund'],
+    ['HDFC','HDFC Mutual Fund'],['HSBC','HSBC Mutual Fund'],
+    ['ICICI Prudential','ICICI Prudential MF'],['ICICI Pru','ICICI Prudential MF'],
+    ['JioBlackRock','JIO BlackRock MF'],['Jio Blackrock','JIO BlackRock MF'],
+    ['Kotak','Kotak Mutual Fund'],['Mirae Asset','Mirae Asset MF'],
+    ['Motilal Oswal','Motilal Oswal MF'],['Navi','Navi Mutual Fund'],
+    ['Nippon India','Nippon India MF'],['Nippon','Nippon India MF'],
+    ['Parag Parikh','PPFAS Mutual Fund'],['PPFAS','PPFAS Mutual Fund'],
+    ['Invesco','Invesco India MF'],['SBI','SBI Mutual Fund'],
+    ['Tata','Tata Mutual Fund'],['UTI','UTI Mutual Fund'],
+    ['Quant','Quant Mutual Fund'],['Zerodha','Zerodha MF'],
+  ];
+  for(const[k,v]of map)if(name.includes(k))return v;
+  return 'Other';
+}
+
+// ─── RENDER DASHBOARD ─────────────────────────────
+function renderDashboard(D){
+  const info=D.investorInfo,sum=D.portfolioSummary,mfs=D.mutualFunds,demat=D.dematHoldings,hist=D.portfolioHistory;
+  const allTx=mfs.flatMap(f=>(f.transactions||[]).map(t=>({...t,fund:f.schemeName,amc:f.amcName}))).sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+  // Parse log
+  if(logs.length){
+    document.getElementById('parseLog').innerHTML='<strong style="color:var(--text2);font-size:10px;text-transform:uppercase;letter-spacing:.08em">Parse Report</strong><br>'+
+      logs.map(l=>`<div class="log-item"><span class="log-${l.type}">${l.type==='ok'?'✓':l.type==='warn'?'⚠':'✗'}</span> ${l.msg}</div>`).join('');
+    document.getElementById('parseLog').classList.add('on');
+  }
+
+  // Chips
+  document.getElementById('invChip').textContent=(info.name||'Investor')+(info.pan?' · '+info.pan:'');
+  document.getElementById('perChip').textContent=info.statementPeriod||'Statement';
+
+  // Metrics
+  const g=sum.totalGain;
+  const activeMfs=mfs.filter(f=>f.closingUnits>0||f.currentValue>0);
+  document.getElementById('metricsEl').innerHTML=`
+    <div class="metric go"><div class="m-lbl">Total Portfolio</div><div class="m-val">${fmtF(sum.totalValue)}</div><div class="m-sub">${info.statementPeriod||''}</div></div>
+    <div class="metric"><div class="m-lbl">MF Folios</div><div class="m-val">${fmt(sum.mfFolioValue)}</div><div class="m-sub">${activeMfs.length} active of ${mfs.length}</div></div>
+    <div class="metric"><div class="m-lbl">MF in Demat</div><div class="m-val">${fmt(sum.mfDematValue)}</div><div class="m-sub">ETFs &amp; index funds</div></div>
+    <div class="metric"><div class="m-lbl">Equity</div><div class="m-val">${fmt(sum.equityValue)}</div><div class="m-sub">${demat.filter(h=>h.value>0).length} stocks</div></div>
+    <div class="metric ${g>=0?'g':'r'}"><div class="m-lbl">Total Gain/Loss</div><div class="m-val">${fmtF(g)}</div><div class="m-sub">${fmtP(sum.totalGainPercent)} on invested</div></div>
+    <div class="metric"><div class="m-lbl">Total Invested</div><div class="m-val">${fmt(sum.mfTotalCost)}</div><div class="m-sub">MF cost basis</div></div>`;
+
+  // Tab counts
+  document.getElementById('mfCnt').textContent='('+mfs.length+')';
+  document.getElementById('eqCnt').textContent='('+demat.filter(h=>h.value>0).length+')';
+  document.getElementById('txCnt').textContent='('+allTx.length+')';
+  document.getElementById('mfCntH').textContent=mfs.length+' funds';
+  document.getElementById('eqCntH').textContent=demat.filter(h=>h.value>0).length+' securities';
+  document.getElementById('txCntH').textContent=allTx.length+' transactions';
+
+  // Charts
+  renderCharts(hist,sum);
+
+  // MF Table
+  const mfS=[...mfs].sort((a,b)=>b.currentValue-a.currentValue);
+  const maxMFVal=mfS.reduce((m,f)=>Math.max(m,Math.abs(f.gain)),1);
+  document.getElementById('mfBody').innerHTML=mfS.map(f=>{
+    const g=f.gain,gp=f.gainPercent,act=f.closingUnits>0||f.currentValue>0;
+    const barW=Math.min(100,Math.abs(g)/maxMFVal*100);
+    return`<tr class="${act?'':'dim'}">
+      <td class="tdn">${f.schemeName||'—'}<small>${f.amcName} · ${f.folioNo} · ${f.isin}</small></td>
+      <td class="num">${fmtU(f.closingUnits)}</td>
+      <td class="num">₹${n(f.nav).toFixed(4)}</td>
+      <td class="num">${fmtF(f.costValue)}</td>
+      <td class="num">${fmtF(f.currentValue)}</td>
+      <td class="num">
+        <div class="bar-wrap">
+          <div class="bar-bg"><div class="bar-fill ${gc(g)}" style="width:${barW}%"></div></div>
+          <span class="${gc(g)}">${g>=0?'+':''}${fmtF(g)}</span>
+        </div>
+      </td>
+      <td class="num ${gc(gp)}">${fmtP(gp)}</td>
+    </tr>`;
+  }).join('')||empty('No mutual fund holdings found in this statement');
+
+  // Demat Table
+  const eqS=demat.filter(h=>h.value>0).sort((a,b)=>b.value-a.value);
+  const eqTotal=eqS.reduce((s,h)=>s+h.value,0);
+  document.getElementById('eqBody').innerHTML=eqS.map(h=>{
+    const pct=(h.value/eqTotal)*100;
+    return`<tr>
+      <td class="tdn">${h.securityName||'—'}</td>
+      <td style="font-size:10.5px;color:var(--text2)">${h.isin}</td>
+      <td class="num">${fmtU(h.currentBal)}</td>
+      <td class="num">₹${n(h.marketPrice).toFixed(2)}</td>
+      <td class="num">${fmtF(h.value)}</td>
+      <td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div><span style="font-size:11px;color:var(--text2)">${pct.toFixed(1)}%</span></div></td>
+    </tr>`;
+  }).join('')||empty('No demat holdings with value found');
+
+  // TX Table
+  document.getElementById('txBody').innerHTML=allTx.map(t=>{
+    const tp=t.type||'';
+    let bc='b0';
+    if(tp==='SIP')bc='b0';
+    else if(tp==='Purchase'||tp==='Switch In'||tp==='Bonus')bc='b1';
+    else if(tp==='Redemption'||tp==='Switch Out')bc='b2';
+    else if(tp==='Dividend')bc='b3';
+    else bc='b4';
+    return`<tr>
+      <td style="white-space:nowrap;font-size:11.5px">${t.date||'—'}</td>
+      <td><span class="badge ${bc}">${tp}</span></td>
+      <td class="tdn">${t.fund||'—'}<small>${t.amc||''}</small></td>
+      <td class="num">${fmtU(t.units)}</td>
+      <td class="num">₹${n(t.nav).toFixed(4)}</td>
+      <td class="num ${gc(t.amount)}">${fmtF(t.amount)}</td>
+    </tr>`;
+  }).join('')||empty('No transactions found in this statement period');
+
+  // AMC Grid
+  const amcMap={};
+  for(const f of mfs){
+    if(!f.currentValue&&!f.costValue)continue;
+    const k=f.amcName||'Unknown';
+    if(!amcMap[k])amcMap[k]=[];
+    amcMap[k].push(f);
+  }
+  const amcArr=Object.entries(amcMap).sort((a,b)=>{
+    const sa=a[1].reduce((s,f)=>s+f.currentValue,0),sb=b[1].reduce((s,f)=>s+f.currentValue,0);
+    return sb-sa;
+  });
+  document.getElementById('amcGrid').innerHTML=amcArr.map(([amc,funds])=>{
+    const tot=funds.reduce((s,f)=>s+f.currentValue,0);
+    const cost=funds.reduce((s,f)=>s+f.costValue,0);
+    const g=tot-cost;
+    const active=funds.filter(f=>f.closingUnits>0||f.currentValue>0);
+    return`<div class="amc-card">
+      <div class="amc-hdr">${amc}</div>
+      ${active.slice(0,8).map(f=>`<div class="amc-row"><span class="amc-fn" title="${f.schemeName}">${f.schemeName}</span><span class="amc-vl">${fmt(f.currentValue)}</span></div>`).join('')}
+      ${active.length>8?`<div class="amc-row" style="color:var(--text2);font-size:11px">+${active.length-8} more schemes</div>`:''}
+      <div class="amc-footer"><span>${active.length} active${funds.length>active.length?' (+'+( funds.length-active.length)+' exited)':''}</span><span>${fmt(tot)}</span></div>
+      <div class="amc-gain ${gc(g)}">${g>=0?'+':''}${fmt(g)} (${fmtP(cost>0?(g/cost)*100:0)})</div>
+    </div>`;
+  }).join('')||'<div class="empty"><div class="empty-ico">📭</div><p>No AMC data available</p></div>';
+
+  // History Table
+  const maxV=Math.max(...hist.map(h=>h.value));
+  document.getElementById('histBody').innerHTML=hist.map(h=>{
+    const neg=h.changeAmt<0;
+    const barW=maxV>0?(h.value/maxV)*100:50;
+    return`<tr>
+      <td style="font-weight:500">${h.month}</td>
+      <td class="num">${fmtF(h.value)}</td>
+      <td class="num ${h.changeAmt!=null?gc(h.changeAmt):''}">${h.changeAmt!=null?(h.changeAmt>=0?'+':'')+(fmtF(h.changeAmt)):'—'}</td>
+      <td class="num ${h.changePct!=null?gc(h.changePct):''}">${h.changePct!=null?fmtP(h.changePct):'—'}</td>
+      <td><div class="bar-bg" style="max-width:120px"><div class="bar-fill ${h.changeAmt!=null&&h.changeAmt<0?'neg':'pos'}" style="width:${barW}%"></div></div></td>
+    </tr>`;
+  }).join('')||empty('No portfolio history found');
+}
+
+function empty(msg){return`<tr><td colspan="10"><div class="empty"><div class="empty-ico">📭</div><p>${msg}</p></div></td></tr>`}
+
+// ─── CHARTS ───────────────────────────────────────
+function renderCharts(hist,sum){
+  if(tChart){tChart.destroy();tChart=null}
+  if(aChart){aChart.destroy();aChart=null}
+
+  if(hist.length>0){
+    const ctx=document.getElementById('trendC').getContext('2d');
+    const vals=hist.map(h=>h.value);
+    const peak=Math.max(...vals);
+    tChart=new Chart(ctx,{
+      type:'bar',
+      data:{
+        labels:hist.map(h=>h.month.replace(/\s/g,'\'')),
+        datasets:[{
+          data:vals,
+          backgroundColor:vals.map((v,i)=>{
+            if(i===vals.length-1)return'rgba(91,106,240,.9)';
+            return v===peak?'rgba(15,181,115,.7)':'rgba(91,106,240,.4)';
+          }),
+          borderRadius:4,borderSkipped:false
+        }]
+      },
+      options:{
+        responsive:true,maintainAspectRatio:false,
+        plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>'₹'+c.parsed.y.toLocaleString('en-IN',{maximumFractionDigits:0})}}},
+        scales:{
+          x:{ticks:{color:'#7d8fa8',font:{size:9}},grid:{display:false}},
+          y:{ticks:{color:'#7d8fa8',font:{size:9},callback:v=>v>=1e5?(v/1e5).toFixed(1)+'L':v>=1e3?(v/1e3).toFixed(0)+'K':v},grid:{color:'rgba(255,255,255,.04)'}}
+        }
+      }
+    });
+  }
+
+  const alloc=[
+    {l:'MF Folios',v:sum.mfFolioValue,c:'#5b6af0'},
+    {l:'MF Demat',v:sum.mfDematValue,c:'#818cf8'},
+    {l:'Equity',v:sum.equityValue,c:'#f0a832'},
+  ].filter(x=>x.v>0);
+
+  if(alloc.length>0){
+    const ctx2=document.getElementById('allocC').getContext('2d');
+    aChart=new Chart(ctx2,{
+      type:'doughnut',
+      data:{labels:alloc.map(x=>x.l),datasets:[{data:alloc.map(x=>x.v),backgroundColor:alloc.map(x=>x.c),borderWidth:2,borderColor:'#161b27',hoverOffset:5}]},
+      options:{
+        responsive:true,maintainAspectRatio:false,cutout:'60%',
+        plugins:{
+          legend:{position:'bottom',labels:{color:'#7d8fa8',font:{size:11},padding:10,boxWidth:12}},
+          tooltip:{callbacks:{label:c=>{const tot=c.dataset.data.reduce((a,b)=>a+b,0);return' '+c.label+': ₹'+c.parsed.toLocaleString('en-IN',{maximumFractionDigits:0})+' ('+((c.parsed/tot)*100).toFixed(1)+'%)'}}}
+        }
+      }
+    });
+  }
+}
+
+// ─── TABLE HELPERS ────────────────────────────────
+function filterTable(tblId,q,cols){
+  const rows=document.getElementById(tblId)?.querySelectorAll('tbody tr');
+  if(!rows)return;
+  const ql=q.toLowerCase();
+  rows.forEach(r=>{
+    const match=!ql||cols.some(c=>(r.cells[c]?.textContent||'').toLowerCase().includes(ql));
+    r.style.display=match?'':'none';
+  });
+}
+
+let sortState={};
+function sortTable(tblId,col){
+  const tbl=document.getElementById(tblId);
+  if(!tbl)return;
+  const key=tblId+'-'+col;
+  sortState[key]=(sortState[key]||0)+1;
+  const asc=sortState[key]%2===1;
+  // Mark header
+  tbl.querySelectorAll('th').forEach((th,i)=>{th.classList.toggle('sorted',i===col)});
+  const rows=[...tbl.querySelectorAll('tbody tr')];
+  rows.sort((a,b)=>{
+    const av=a.cells[col]?.textContent||'',bv=b.cells[col]?.textContent||'';
+    const an=parseFloat(av.replace(/[₹,% +LCr]/g,'')),bn=parseFloat(bv.replace(/[₹,% +LCr]/g,''));
+    if(!isNaN(an)&&!isNaN(bn))return asc?an-bn:bn-an;
+    return asc?av.localeCompare(bv):bv.localeCompare(av);
+  });
+  const tbody=tbl.querySelector('tbody');
+  rows.forEach(r=>tbody.appendChild(r));
+}
+
+// Tab switching
+document.querySelectorAll('.tb').forEach(b=>b.onclick=function(){
+  document.querySelectorAll('.tb').forEach(x=>x.classList.remove('on'));
+  document.querySelectorAll('.tp').forEach(x=>x.classList.remove('on'));
+  this.classList.add('on');
+  document.getElementById('tp-'+this.dataset.t).classList.add('on');
+});
+</script>
+</body>
+</html>
